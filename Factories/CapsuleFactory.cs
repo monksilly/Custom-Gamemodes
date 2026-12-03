@@ -108,7 +108,7 @@ namespace CustomGameModes.Factories
                         "Canvas - Screens/Screens/Canvas - Screen - Play/Play Menu/Play Pane/Tab Objects/Play Pane - Scroll View Tab - Endless Variant/Viewport/Content")
                         ?.transform;
                 
-                _template = contentToCopyFrom?.Find("Mode Selection Button - Endless");
+                _template = contentToCopyFrom?.Find("Mode Selection Button - Blank");
                 if (_template is null)
                 {
                     LogManager.Error("[CapsuleFactory] Template not found.");
