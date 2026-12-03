@@ -389,7 +389,8 @@ public class GameModeController : MonoBehaviour
             var numLevelsToLoad = 0;
 
             regions.ForEach(reg => reg.subregionGroups.ForEach(subRegGroup =>
-                subRegGroup.subregions.ForEach(subReg => numLevelsToLoad += subReg.levelReferences.Count)));
+                subRegGroup.subregions.ForEach(subReg => subReg.levelGroups.ForEach(levelGroup =>
+                    numLevelsToLoad += levelGroup.levelReferences.Count))));
 
             LogManager.Debug($"[Gamemode Builder] Will load {numLevelsToLoad} levels for {cfg.gamemodeName}");
 
@@ -397,13 +398,14 @@ public class GameModeController : MonoBehaviour
             {
                 case 1:
                     gm.modeType = M_Gamemode.GameType.single;
-                    gm.playlistLevelAssets = [regions[0].subregionGroups[0].subregions[0].levelReferences[0]];
+                    gm.playlistLevelAssets = [regions[0].subregionGroups[0].subregions[0].levelGroups[0].levelReferences[0]];
                     LogManager.Debug($"[Gamemode Builder] Loading one singular level");
                     break;
                 case > 1 when GameType == M_Gamemode.GameType.single:
                     gm.modeType = M_Gamemode.GameType.playlist;
                     regions.ForEach(reg => reg.subregionGroups.ForEach(subRegGroup =>
-                        subRegGroup.subregions.ForEach(subReg => gm.playlistLevelAssets.AddRange(subReg.levelReferences))));
+                        subRegGroup.subregions.ForEach(subReg => subReg.levelGroups.ForEach(levelGroup =>
+                            gm.playlistLevelAssets.AddRange(levelGroup.levelReferences)))));
                     break;
                 case > 1:
                     gm.modeType = GameType;
@@ -413,7 +415,8 @@ public class GameModeController : MonoBehaviour
                     foreach (var level in from region in regions
                                           from subRegionGroup in region.subregionGroups
                                           from subRegion in subRegionGroup.subregions
-                                          from level in subRegion.levelReferences
+                                          from levelGroup in subRegion.levelGroups
+                                          from level in levelGroup.levelReferences
                                           select level)
                     {
                         try
@@ -430,7 +433,8 @@ public class GameModeController : MonoBehaviour
                     LogManager.Debug($"[Gamemode Builder] Loaded {loadedLevels}/{numLevelsToLoad} levels");
 
                     regions.ForEach(reg => reg.subregionGroups.ForEach(subRegGroup =>
-                        subRegGroup.subregions.ForEach(subReg => gm.playlistLevelAssets.AddRange(subReg.levelReferences))));
+                        subRegGroup.subregions.ForEach(subReg => subReg.levelGroups.ForEach(levelGroup =>
+                            gm.playlistLevelAssets.AddRange(levelGroup.levelReferences)))));
                     //gm.playlistLevelAssets = levels;
                     break;
             }
@@ -611,9 +615,16 @@ public class GameModeController : MonoBehaviour
                 var subregion = ScriptableObject.CreateInstance<M_Subregion>();
                 subregion.subregionName = src.subregionName;
                 subregion.name = src.subregionName;
-                subregion.levelReferences = [.. matches.Select((l) => M_Level.LevelAssetHolder.GetNewHolderFromLevel(l))];
-                subregion.subregionHeight = subregion.levelReferences.Sum(lv => lv.level.GetHeight());
-                subregion.sessionEventLists = [.. subregion.levelReferences.SelectMany(lv => lv.level.sessionEventLists)];
+
+                M_Subregion.LevelGroup levelGroup = new()
+                {
+                    levelReferences = [.. matches.Select((l) => M_Level.LevelAssetHolder.GetNewHolderFromLevel(l))]
+                };
+
+                subregion.subregionHeight = levelGroup.levelReferences.Sum(lv => lv.level.GetHeight());
+                subregion.sessionEventLists = [.. levelGroup.levelReferences.SelectMany(lv => lv.level.sessionEventLists)];
+                
+                subregion.levelGroups = [levelGroup];
                 return subregion;
             })
             .ToList();
@@ -631,17 +642,17 @@ public class GameModeController : MonoBehaviour
         // Wrap the subregions in SubregionGroups
         region.subregionGroups = subRegGroups;
 
-        if (subregions.Count > 1 && subregions[0].levelReferences.Count > 1)
+        if (subregions.Count > 1 && subregions[0].levelGroups[0].levelReferences.Count > 1)
         {
             region.transitionLevels =
             [
                 new M_Region.TransitionLevels() {
                     fromRegion = rc.regionName,
-                    levels = [subregions[0].levelReferences[^1].level]
+                    levels = [subregions[0].levelGroups[0].levelReferences[^1].level]
                 }
             ];
 
-            subregions[0].levelReferences.RemoveAt(subregions[0].levelReferences.Count - 1);
+            subregions[0].levelGroups[0].levelReferences.RemoveAt(subregions[0].levelGroups[0].levelReferences.Count - 1);
         }
 
         region.regionHeight = subregions.Sum(sr => sr.subregionHeight);
